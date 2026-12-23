@@ -691,11 +691,41 @@ pre,
 .tab-pane { display: none; }
 .tab-pane.active { display: block; }
 
+.hourly-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.hourly-count {
+  font-size: 0.76rem;
+}
+
+.hourly-dropdowns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+}
+
+.table-scroll {
+  max-height: 370px;
+  overflow-y: auto;
+}
+
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .data-table {

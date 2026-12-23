@@ -161,7 +161,22 @@
       </div>
 
       <div id="tabHourly" class="tab-pane active">
-        <div class="table-wrap">
+        <div class="hourly-controls">
+          <span class="muted hourly-count" id="hourlyCountLabel">—</span>
+          <div class="hourly-dropdowns">
+            <select id="hourlyDaySelect" class="filter-select" aria-label="Filter hourly by day">
+              <option value="all">All Days</option>
+            </select>
+            <select id="hourlyLimitSelect" class="filter-select" aria-label="Hourly rows limit">
+              <option value="12" selected>Latest 12</option>
+              <option value="24">Latest 24</option>
+              <option value="48">Latest 48</option>
+              <option value="changed">Changed Only</option>
+              <option value="all">All Hours</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap table-scroll">
           <table class="data-table">
             <thead>
               <tr>

@@ -133,6 +133,8 @@
     selectedRawJson: null,
     chartMode: savedPrefs.chartMode || 'hourly-views',
     analyticsFilter: savedPrefs.analyticsFilter || 'all',
+    hourlyLimit: savedPrefs.hourlyLimit || '12',
+    hourlyDay: 'all',
     activeTab: 'hourly',
     searchQuery: '',
     mobileTab: 'videos',
@@ -172,6 +174,9 @@
     inspectorMetrics: document.getElementById('inspectorMetrics'),
     chartContainer: document.getElementById('chartContainer'),
     analyticsFilterSelect: document.getElementById('analyticsFilterSelect'),
+    hourlyCountLabel: document.getElementById('hourlyCountLabel'),
+    hourlyDaySelect: document.getElementById('hourlyDaySelect'),
+    hourlyLimitSelect: document.getElementById('hourlyLimitSelect'),
     hourlyTableBody: document.getElementById('hourlyTableBody'),
     dailyTableBody: document.getElementById('dailyTableBody'),
     monthlyTableBody: document.getElementById('monthlyTableBody'),
@@ -266,6 +271,7 @@
     BrowserCookieStore.savePrefs({
       chartMode: state.chartMode,
       analyticsFilter: state.analyticsFilter,
+      hourlyLimit: state.hourlyLimit,
       selectedVideoId: state.selectedVideoId
     });
     if (state.hasLoadedOverview && Array.isArray(state.videos)) {
@@ -769,7 +775,9 @@
       color = '#0a84ff';
     } else if (state.chartMode === 'hourly-delta') {
       isBar = true;
-      points = filtered.hourly.map((h) => ({
+      const deltaSlice =
+        filtered.hourly.length > 48 ? filtered.hourly.slice(-48) : filtered.hourly;
+      points = deltaSlice.map((h) => ({
         label: h.hourKey.slice(5),
         value: h.deltaFromPrev,
         meta: `${h.hourKey} • ${fmtDelta(h.deltaFromPrev)}`
@@ -873,8 +881,11 @@
         <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" />
       `;
 
+      const showDots = coords.length <= 28;
       coords.forEach((c, i) => {
-        seriesSvg += `<circle cx="${c.x}" cy="${c.y}" r="3.8" fill="#080a0f" stroke="${color}" stroke-width="2" />`;
+        if (showDots) {
+          seriesSvg += `<circle cx="${c.x}" cy="${c.y}" r="3.5" fill="#080a0f" stroke="${color}" stroke-width="2" />`;
+        }
         hitTargets.push({ cx: c.x, cy: c.y, meta: c.pt.meta });
         if (points.length <= 7 || i % Math.ceil(points.length / 5) === 0 || i === points.length - 1) {
           seriesSvg += `<text x="${c.x}" y="${height - 8}" text-anchor="middle" fill="#8e98aa" font-size="10">${escHtml(
@@ -922,13 +933,52 @@
     });
   }
 
+  function populateHourlyDayOptions(hourly) {
+    if (!els.hourlyDaySelect) return;
+    const days = Array.from(new Set((hourly || []).map((h) => h.dateKey).filter(Boolean))).sort().reverse();
+    const opts = [
+      '<option value="all">All Days</option>',
+      ...days.map((d) => `<option value="${escHtml(d)}">${escHtml(d)}</option>`)
+    ];
+    els.hourlyDaySelect.innerHTML = opts.join('');
+    if (state.hourlyDay !== 'all' && !days.includes(state.hourlyDay)) {
+      state.hourlyDay = 'all';
+    }
+    els.hourlyDaySelect.value = state.hourlyDay;
+  }
+
   function renderHourlyTable(hourly) {
+    populateHourlyDayOptions(hourly);
+
     if (!hourly || hourly.length === 0) {
-      els.hourlyTableBody.innerHTML = '<tr><td colspan="5" class="muted">No hourly snapshots yet.</td></tr>';
+      if (els.hourlyCountLabel) els.hourlyCountLabel.textContent = '0 hours';
+      els.hourlyTableBody.innerHTML =
+        '<tr><td colspan="5" class="muted">No hourly snapshots yet.</td></tr>';
       return;
     }
 
-    const rows = [...hourly].reverse();
+    let rows = [...hourly].reverse();
+    if (state.hourlyDay !== 'all') {
+      rows = rows.filter((h) => h.dateKey === state.hourlyDay);
+    }
+
+    if (state.hourlyLimit === 'changed') {
+      rows = rows.filter((h) => h.deltaFromPrev !== 0);
+    } else if (state.hourlyLimit !== 'all') {
+      const limit = Number(state.hourlyLimit) || 12;
+      rows = rows.slice(0, limit);
+    }
+
+    if (els.hourlyCountLabel) {
+      els.hourlyCountLabel.textContent = `Showing ${rows.length} of ${hourly.length} hours`;
+    }
+
+    if (rows.length === 0) {
+      els.hourlyTableBody.innerHTML =
+        '<tr><td colspan="5" class="muted">No matching hourly rows for this filter.</td></tr>';
+      return;
+    }
+
     els.hourlyTableBody.innerHTML = rows
       .map(
         (h) => `
@@ -1137,6 +1187,28 @@
       state.analyticsFilter = e.target.value;
       persistBrowserState();
       renderInspector();
+    });
+  }
+
+  if (els.hourlyDaySelect) {
+    els.hourlyDaySelect.addEventListener('change', (e) => {
+      state.hourlyDay = e.target.value;
+      if (state.selectedAnalytics) {
+        const filtered = getFilteredAnalytics(state.selectedAnalytics);
+        renderHourlyTable(filtered.hourly);
+      }
+    });
+  }
+
+  if (els.hourlyLimitSelect) {
+    els.hourlyLimitSelect.value = state.hourlyLimit;
+    els.hourlyLimitSelect.addEventListener('change', (e) => {
+      state.hourlyLimit = e.target.value;
+      persistBrowserState();
+      if (state.selectedAnalytics) {
+        const filtered = getFilteredAnalytics(state.selectedAnalytics);
+        renderHourlyTable(filtered.hourly);
+      }
     });
   }
 
