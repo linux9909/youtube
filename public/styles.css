@@ -263,6 +263,60 @@ pre,
 .delta-neg { color: #ff6961; }
 .delta-zero { color: var(--text-muted); }
 
+/* 5-Month Summary Strip */
+.months-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.month-tab-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.month-tab-card:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.month-tab-card.current {
+  border-color: rgba(10, 132, 255, 0.45);
+  background: linear-gradient(160deg, rgba(10, 132, 255, 0.1), var(--bg-card));
+}
+
+.month-tab-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.month-tab-views {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-tab-gain {
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Videos Section */
 .section-header {
   display: flex;
@@ -923,6 +977,22 @@ pre,
 
   .kpi-value {
     font-size: 1.3rem;
+  }
+
+  .months-strip {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 2px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .month-tab-card {
+    flex: 0 0 132px;
+    scroll-snap-align: start;
+    padding: 10px 11px;
+    background: #12141a;
   }
 
   .videos-grid {

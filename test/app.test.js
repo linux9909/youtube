@@ -141,9 +141,22 @@ test('storage records hourly buckets and matches daily totals across days', asyn
     assert.equal(analytics.summary.milestone.nextMilestone, 2500);
     assert.ok(['accelerating', 'steady', 'slowing'].includes(analytics.summary.velocityTrend));
 
-    const ov = buildOverviewMetrics([res.video]);
+    const ov = buildOverviewMetrics([res.video], {
+      [testId]: {
+        daily: {
+          '2026-11-30': { date: '2026-11-30', firstViews: 400, previousDayEndViews: null, endViews: 500, dailyGain: 100, hourlyCount: 1 },
+          '2026-12-01': { date: '2026-12-01', firstViews: 800, previousDayEndViews: 500, endViews: 800, dailyGain: 300, hourlyCount: 1 }
+        }
+      }
+    });
     assert.equal(ov.comparison.length, 1);
     assert.equal(ov.fastestVideo.videoId, testId);
+    assert.equal(ov.fiveMonths.length, 5);
+    assert.equal(ov.fiveMonths[4].isCurrent, true);
+    assert.equal(ov.fiveMonths[4].views, 800);
+    assert.equal(ov.fiveMonths[4].gain, 300);
+    assert.equal(ov.fiveMonths[3].views, 500);
+    assert.equal(ov.fiveMonths[3].gain, 100);
 
     // Verify monthly-wise aggregation across two months
     const multiMonth = buildVideoAnalytics(res.video, {

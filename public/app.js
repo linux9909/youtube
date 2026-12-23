@@ -153,6 +153,7 @@
     kpiTotalViews: document.getElementById('kpiTotalViews'),
     kpiHourlyDelta: document.getElementById('kpiHourlyDelta'),
     kpiDailyGain: document.getElementById('kpiDailyGain'),
+    fiveMonthsStrip: document.getElementById('fiveMonthsStrip'),
     searchInput: document.getElementById('searchInput'),
     videosGrid: document.getElementById('videosGrid'),
     leaderboardSection: document.getElementById('leaderboardSection'),
@@ -422,6 +423,37 @@
     } else {
       els.statusSubtitle.textContent = 'Live views & hourly analytics';
     }
+
+    renderFiveMonthsStrip(ov.fiveMonths || []);
+  }
+
+  function renderFiveMonthsStrip(months) {
+    if (!els.fiveMonthsStrip) return;
+    if (!months || months.length === 0) {
+      els.fiveMonthsStrip.innerHTML = '';
+      return;
+    }
+
+    els.fiveMonthsStrip.innerHTML = months
+      .map((m) => {
+        const badge = m.isCurrent ? '<span class="pill pill-blue">Now</span>' : '';
+        const viewsTxt = m.hasData ? fmtNum(m.views) : '—';
+        const gainTxt = m.hasData ? fmtDelta(m.gain) : 'No data';
+        const gainCls = m.hasData ? deltaClass(m.gain) : 'muted';
+        return `
+          <button type="button" class="month-tab-card ${m.isCurrent ? 'current' : ''}" data-month="${escHtml(
+          m.month
+        )}" ${m.hasData ? '' : 'disabled'}>
+            <div class="month-tab-head">
+              <span>${escHtml(m.monthLabel)}</span>
+              ${badge}
+            </div>
+            <div class="month-tab-views">${viewsTxt}</div>
+            <div class="month-tab-gain ${gainCls}">${gainTxt}</div>
+          </button>
+        `;
+      })
+      .join('');
   }
 
   function getFilteredVideos() {
@@ -1235,6 +1267,30 @@
     state.searchQuery = e.target.value;
     renderVideosGrid();
   });
+
+  if (els.fiveMonthsStrip) {
+    els.fiveMonthsStrip.addEventListener('click', async (e) => {
+      const card = e.target.closest('button[data-month]');
+      if (!card || card.disabled) return;
+      state.analyticsFilter = `month:${card.dataset.month}`;
+      state.chartMode = 'monthly-gain';
+      document
+        .querySelectorAll('.seg-btn')
+        .forEach((b) => b.classList.toggle('active', b.dataset.chartMode === 'monthly-gain'));
+      setActiveTab('monthly');
+      persistBrowserState();
+
+      if (!state.selectedVideoId && state.videos.length > 0) {
+        await loadInspector(state.videos[0].videoId, true, 'monthly');
+      } else {
+        renderInspector();
+        if (window.innerWidth > 768 && !els.inspectorSection.hidden) {
+          els.inspectorSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+      if (window.innerWidth <= 768) setMobileTab('analytics');
+    });
+  }
 
   window.addEventListener('resize', () => {
     if (!els.inspectorSection.hidden) renderChart();
