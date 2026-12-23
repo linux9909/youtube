@@ -144,6 +144,25 @@ test('storage records hourly buckets and matches daily totals across days', asyn
     const ov = buildOverviewMetrics([res.video]);
     assert.equal(ov.comparison.length, 1);
     assert.equal(ov.fastestVideo.videoId, testId);
+
+    // Verify monthly-wise aggregation across two months
+    const multiMonth = buildVideoAnalytics(res.video, {
+      hourly: [
+        { hourKey: '2026-11-30T10:00', dateKey: '2026-11-30', timestamp: '2026-11-30T10:00:00Z', views: 500, deltaFromPrev: 0, hoursSincePrev: 0 },
+        { hourKey: '2026-12-01T10:00', dateKey: '2026-12-01', timestamp: '2026-12-01T10:00:00Z', views: 800, deltaFromPrev: 300, hoursSincePrev: 24 }
+      ],
+      daily: {
+        '2026-11-30': { date: '2026-11-30', firstViews: 400, previousDayEndViews: null, endViews: 500, dailyGain: 100, hourlyCount: 1 },
+        '2026-12-01': { date: '2026-12-01', firstViews: 800, previousDayEndViews: 500, endViews: 800, dailyGain: 300, hourlyCount: 1 }
+      }
+    });
+    assert.equal(multiMonth.monthly.length, 2);
+    assert.equal(multiMonth.monthly[0].month, '2026-11');
+    assert.equal(multiMonth.monthly[0].monthlyGain, 100);
+    assert.equal(multiMonth.monthly[1].month, '2026-12');
+    assert.equal(multiMonth.monthly[1].monthlyGain, 300);
+    assert.equal(multiMonth.monthly[1].monthOverMonthDiff, 200);
+    assert.equal(multiMonth.summary.bestMonth.month, '2026-12');
   } finally {
     await removeVideo(testId, true);
     // Clean empty videos.json created solely by this test if no real videos exist

@@ -132,6 +132,7 @@
     selectedAnalytics: null,
     selectedRawJson: null,
     chartMode: savedPrefs.chartMode || 'hourly-views',
+    analyticsFilter: savedPrefs.analyticsFilter || 'all',
     activeTab: 'hourly',
     searchQuery: '',
     mobileTab: 'videos',
@@ -170,8 +171,10 @@
     milestoneSub: document.getElementById('milestoneSub'),
     inspectorMetrics: document.getElementById('inspectorMetrics'),
     chartContainer: document.getElementById('chartContainer'),
+    analyticsFilterSelect: document.getElementById('analyticsFilterSelect'),
     hourlyTableBody: document.getElementById('hourlyTableBody'),
     dailyTableBody: document.getElementById('dailyTableBody'),
+    monthlyTableBody: document.getElementById('monthlyTableBody'),
     rawJsonViewer: document.getElementById('rawJsonViewer'),
     jsonFileLabel: document.getElementById('jsonFileLabel'),
     copyJsonBtn: document.getElementById('copyJsonBtn'),
@@ -262,6 +265,7 @@
   function persistBrowserState() {
     BrowserCookieStore.savePrefs({
       chartMode: state.chartMode,
+      analyticsFilter: state.analyticsFilter,
       selectedVideoId: state.selectedVideoId
     });
     if (state.hasLoadedOverview && Array.isArray(state.videos)) {
@@ -568,6 +572,68 @@
     }
   }
 
+  function populateFilterOptions(monthly) {
+    if (!els.analyticsFilterSelect) return;
+    const baseOptions = [
+      { value: 'all', label: 'All Time' },
+      { value: '24h', label: 'Last 24h' },
+      { value: '7d', label: 'Last 7 Days' },
+      { value: '30d', label: 'Last 30 Days' },
+      { value: 'this-month', label: 'This Month' }
+    ];
+    const monthOpts = [...(monthly || [])]
+      .reverse()
+      .map((m) => ({ value: `month:${m.month}`, label: m.monthLabel || m.month }));
+
+    const allOpts = [...baseOptions, ...monthOpts];
+    els.analyticsFilterSelect.innerHTML = allOpts
+      .map((o) => `<option value="${escHtml(o.value)}">${escHtml(o.label)}</option>`)
+      .join('');
+
+    const valid = allOpts.some((o) => o.value === state.analyticsFilter);
+    if (!valid) state.analyticsFilter = 'all';
+    els.analyticsFilterSelect.value = state.analyticsFilter;
+  }
+
+  function getFilteredAnalytics(data) {
+    const hourly = Array.isArray(data?.hourly) ? data.hourly : [];
+    const daily = Array.isArray(data?.daily) ? data.daily : [];
+    const monthly = Array.isArray(data?.monthly) ? data.monthly : [];
+    const filter = state.analyticsFilter || 'all';
+
+    if (filter === 'all') {
+      return { hourly, daily, monthly };
+    }
+
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const localToday = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+
+    if (filter === 'this-month' || filter.startsWith('month:')) {
+      const targetMonth =
+        filter === 'this-month' ? localToday.slice(0, 7) : filter.slice('month:'.length);
+      return {
+        hourly: hourly.filter((h) => String(h.dateKey || '').startsWith(targetMonth)),
+        daily: daily.filter((d) => String(d.date || '').startsWith(targetMonth)),
+        monthly: monthly.filter((m) => m.month === targetMonth)
+      };
+    }
+
+    const hours = filter === '24h' ? 24 : filter === '7d' ? 24 * 7 : 24 * 30;
+    const cutoffMs = Date.now() - hours * 3600000;
+    const cutoffDate = new Date(cutoffMs);
+    const cutoffDayKey = `${cutoffDate.getFullYear()}-${pad2(cutoffDate.getMonth() + 1)}-${pad2(
+      cutoffDate.getDate()
+    )}`;
+    const cutoffMonthKey = cutoffDayKey.slice(0, 7);
+
+    return {
+      hourly: hourly.filter((h) => new Date(h.timestamp).getTime() >= cutoffMs),
+      daily: daily.filter((d) => d.date >= cutoffDayKey),
+      monthly: monthly.filter((m) => m.month >= cutoffMonthKey)
+    };
+  }
+
   function renderInspector() {
     const data = state.selectedAnalytics;
     if (!data || !data.video) {
@@ -575,8 +641,10 @@
       return;
     }
 
-    const { video, summary, hourly, daily } = data;
+    const { video, summary, monthly = [] } = data;
     els.inspectorSection.hidden = false;
+    populateFilterOptions(monthly);
+    const filtered = getFilteredAnalytics(data);
 
     els.inspectorThumb.src = video.thumbnail || video.fallbackThumbnail;
     els.inspectorTitle.textContent = video.title;
@@ -638,6 +706,12 @@
         <strong class="${deltaClass(summary.todayGain)}">${fmtDelta(summary.todayGain)}</strong>
       </div>
       <div class="mini-kpi">
+        <span>This Month</span>
+        <strong class="${deltaClass(summary.thisMonthGain)}">${fmtDelta(
+      summary.thisMonthGain
+    )}</strong>
+      </div>
+      <div class="mini-kpi">
         <span>24h Gain</span>
         <strong class="${deltaClass(summary.gain24h)}">${fmtDelta(summary.gain24h)}</strong>
       </div>
@@ -662,8 +736,9 @@
     `;
 
     renderChart();
-    renderHourlyTable(hourly);
-    renderDailyTable(daily);
+    renderHourlyTable(filtered.hourly);
+    renderDailyTable(filtered.daily);
+    renderMonthlyTable(filtered.monthly);
     els.jsonFileLabel.textContent = `${video.videoId}.json`;
     els.rawJsonViewer.textContent = JSON.stringify(state.selectedRawJson, null, 2);
   }
@@ -671,6 +746,7 @@
   function renderChart() {
     const data = state.selectedAnalytics;
     if (!data) return;
+    const filtered = getFilteredAnalytics(data);
 
     const container = els.chartContainer;
     const isMob = window.innerWidth <= 768;
@@ -685,7 +761,7 @@
     let color = '#0a84ff';
 
     if (state.chartMode === 'hourly-views') {
-      points = data.hourly.map((h) => ({
+      points = filtered.hourly.map((h) => ({
         label: h.hourKey.slice(5),
         value: h.views,
         meta: `${h.hourKey} • ${fmtNum(h.views)} (${fmtDelta(h.deltaFromPrev)})`
@@ -693,15 +769,23 @@
       color = '#0a84ff';
     } else if (state.chartMode === 'hourly-delta') {
       isBar = true;
-      points = data.hourly.map((h) => ({
+      points = filtered.hourly.map((h) => ({
         label: h.hourKey.slice(5),
         value: h.deltaFromPrev,
         meta: `${h.hourKey} • ${fmtDelta(h.deltaFromPrev)}`
       }));
       color = '#30d158';
+    } else if (state.chartMode === 'monthly-gain') {
+      isBar = true;
+      points = filtered.monthly.map((m) => ({
+        label: m.monthLabel || m.month,
+        value: m.monthlyGain,
+        meta: `${m.monthLabel || m.month} • ${fmtDelta(m.monthlyGain)} (${m.daysCount}d)`
+      }));
+      color = '#bf5af2';
     } else {
       isBar = true;
-      points = data.daily.map((d) => ({
+      points = filtered.daily.map((d) => ({
         label: d.date.slice(5),
         value: d.dailyGain,
         meta: `${d.date} • ${fmtDelta(d.dailyGain)}`
@@ -710,7 +794,7 @@
     }
 
     if (points.length === 0) {
-      container.innerHTML = `<div class="empty-state">No snapshots yet.</div>`;
+      container.innerHTML = `<div class="empty-state">No data for this filter.</div>`;
       return;
     }
 
@@ -884,6 +968,32 @@
       .join('');
   }
 
+  function renderMonthlyTable(monthly) {
+    if (!els.monthlyTableBody) return;
+    if (!monthly || monthly.length === 0) {
+      els.monthlyTableBody.innerHTML =
+        '<tr><td colspan="5" class="muted">No monthly data for this filter.</td></tr>';
+      return;
+    }
+
+    const rows = [...monthly].reverse();
+    els.monthlyTableBody.innerHTML = rows
+      .map(
+        (m) => `
+      <tr>
+        <td><strong>${escHtml(m.monthLabel || m.month)}</strong></td>
+        <td class="num">${fmtNum(m.endViews)}</td>
+        <td class="num ${deltaClass(m.monthlyGain)}"><strong>${fmtDelta(m.monthlyGain)}</strong></td>
+        <td class="num ${deltaClass(m.monthOverMonthDiff)}">${
+          m.monthOverMonthDiff === null ? '—' : fmtDelta(m.monthOverMonthDiff)
+        }</td>
+        <td class="num">${fmtNum(m.daysCount)}</td>
+      </tr>
+    `
+      )
+      .join('');
+  }
+
   function setActiveTab(tabName) {
     state.activeTab = tabName;
     document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -891,6 +1001,7 @@
     });
     document.getElementById('tabHourly').classList.toggle('active', tabName === 'hourly');
     document.getElementById('tabDaily').classList.toggle('active', tabName === 'daily');
+    document.getElementById('tabMonthly').classList.toggle('active', tabName === 'monthly');
     document.getElementById('tabJson').classList.toggle('active', tabName === 'json');
   }
 
@@ -1020,6 +1131,14 @@
       els.inspectorFetchBtn.textContent = 'Refresh';
     }
   });
+
+  if (els.analyticsFilterSelect) {
+    els.analyticsFilterSelect.addEventListener('change', (e) => {
+      state.analyticsFilter = e.target.value;
+      persistBrowserState();
+      renderInspector();
+    });
+  }
 
   document.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.chartMode === state.chartMode);

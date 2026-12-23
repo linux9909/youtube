@@ -139,7 +139,15 @@
             <button type="button" class="seg-btn active" data-chart-mode="hourly-views">Views</button>
             <button type="button" class="seg-btn" data-chart-mode="hourly-delta">Hourly Δ</button>
             <button type="button" class="seg-btn" data-chart-mode="daily-gain">Daily</button>
+            <button type="button" class="seg-btn" data-chart-mode="monthly-gain">Monthly</button>
           </div>
+          <select id="analyticsFilterSelect" class="filter-select" aria-label="Timeframe filter">
+            <option value="all">All Time</option>
+            <option value="24h">Last 24h</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="this-month">This Month</option>
+          </select>
         </div>
         <div class="chart-container" id="chartContainer"></div>
       </div>
@@ -148,6 +156,7 @@
       <div class="tabs-bar">
         <button type="button" class="tab-btn active" data-tab="hourly">Hourly</button>
         <button type="button" class="tab-btn" data-tab="daily">Daily</button>
+        <button type="button" class="tab-btn" data-tab="monthly">Monthly</button>
         <button type="button" class="tab-btn" data-tab="json">JSON</button>
       </div>
 
@@ -181,6 +190,23 @@
               </tr>
             </thead>
             <tbody id="dailyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tabMonthly" class="tab-pane">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th class="num">End Views</th>
+                <th class="num">Monthly Gain</th>
+                <th class="num">vs Prev Month</th>
+                <th class="num">Days</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyTableBody"></tbody>
           </table>
         </div>
       </div>
